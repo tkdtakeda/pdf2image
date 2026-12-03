@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PDF → PNG 変換ツール</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="pdf2img.css">
@@ -13,7 +14,7 @@
     <i class="fa-solid fa-file-image"></i>
     <span>PDF → PNG 変換ツール</span>
   </div>
-  <button class="hdr-btn" id="helpBtn" title="使い方">
+  <button class="hdr-btn" id="helpBtn" title="使い方" aria-label="使い方">
     <i class="fa-solid fa-circle-question"></i>
   </button>
 </header>
@@ -23,56 +24,50 @@
   <!-- ═══ 作業エリア ═══ -->
   <section class="work-area">
 
-    <!-- ドロップゾーン -->
-    <div class="drop-zone" id="dropZone">
+    <!-- ドロップゾーン（ファイル追加後はコンパクト表示） -->
+    <div class="drop-zone" id="dropZone" tabindex="0" role="button" aria-label="PDFを追加">
       <div class="dz-inner">
         <i class="fa-solid fa-file-pdf dz-icon"></i>
-        <p class="dz-title">PDFをドロップ</p>
-        <p class="dz-sub">クリックして選択 ／ <kbd>Ctrl</kbd>+<kbd>V</kbd></p>
+        <div class="dz-text">
+          <p class="dz-title">PDFをドロップ（複数可）</p>
+          <p class="dz-sub">クリックして選択 ／ <kbd>Ctrl</kbd>+<kbd>V</kbd> ／ 変換中の追加は順番待ちに入ります</p>
+        </div>
       </div>
       <div class="dz-over-msg">
         <i class="fa-solid fa-hand-point-down"></i>
         <span>ここに放す</span>
       </div>
-      <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" multiple hidden>
     </div>
 
-    <!-- ステータスバー -->
-    <div class="status-bar" id="statusBar" hidden>
-      <i class="fa-solid fa-file-pdf ico-pdf"></i>
-      <span class="s-name" id="sName"></span>
-      <span class="s-pages" id="sPages"></span>
-      <div class="s-right">
-        <span class="badge-done" id="badgeDone" hidden>
-          <i class="fa-solid fa-circle-check"></i> 変換完了
-        </span>
-        <button class="btn-reconv" id="btnReconv" hidden>
+    <!-- サマリーバー -->
+    <div class="summary-bar" id="summaryBar" hidden>
+      <i class="fa-solid fa-copy sum-ico"></i>
+      <span class="sum-text" id="sumText"></span>
+      <span class="sum-state" id="sumState"></span>
+      <div class="sum-actions">
+        <button class="pill-btn" id="btnReconv" hidden title="現在のDPIで全ファイルを再変換">
           <i class="fa-solid fa-rotate-right"></i> 再変換
+        </button>
+        <button class="icon-btn danger" id="btnClearAll" title="一覧をすべてクリア" aria-label="一覧をすべてクリア">
+          <i class="fa-solid fa-trash-can"></i>
         </button>
       </div>
     </div>
 
-    <!-- プログレスバー -->
+    <!-- 全体プログレス -->
     <div class="prog-row" id="progRow" hidden>
-      <div class="prog-track">
-        <div class="prog-fill" id="progFill"></div>
-      </div>
+      <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
       <span class="prog-lbl" id="progLbl"></span>
     </div>
 
-    <!-- プレビュー -->
-    <div class="preview-wrap" id="prevWrap" hidden>
-      <div class="prev-hdr">
-        <span><i class="fa-regular fa-images"></i> プレビュー</span>
-        <span class="prev-cnt" id="prevCnt"></span>
-      </div>
-      <div class="prev-strip" id="prevStrip"></div>
-    </div>
+    <!-- ファイル一覧 -->
+    <div class="job-list" id="jobList"></div>
 
-    <!-- ダウンロードボタン -->
+    <!-- ダウンロード -->
     <div class="dl-area" id="dlArea" hidden>
       <button class="dl-btn" id="dlBtn">
-        <i class="fa-solid fa-download"></i>
+        <i class="fa-solid fa-download" id="dlIcon"></i>
         <span id="dlLabel">ダウンロード</span>
       </button>
     </div>
@@ -82,26 +77,39 @@
   <!-- ═══ サイドパネル ═══ -->
   <aside class="side-panel">
 
-    <!-- 解像度設定 -->
+    <!-- 解像度 -->
     <div class="panel-card">
-      <div class="panel-hdr open" id="settingsHdr">
+      <button class="panel-hdr open" data-collapse="dpiBody" aria-expanded="true">
         <i class="fa-solid fa-ruler-horizontal"></i>
         <span>解像度 (DPI)</span>
-        <i class="fa-solid fa-chevron-down chev" id="settingsChev"></i>
-      </div>
-      <div class="panel-body" id="settingsBody">
-        <div class="dpi-presets">
+        <i class="fa-solid fa-chevron-down chev"></i>
+      </button>
+      <div class="panel-body" id="dpiBody">
+        <div class="dpi-presets" id="dpiPresets">
           <button class="dpi-btn" data-dpi="72">72</button>
           <button class="dpi-btn" data-dpi="96">96</button>
           <button class="dpi-btn" data-dpi="150">150</button>
           <button class="dpi-btn" data-dpi="300">300</button>
-          <button class="dpi-btn active" data-dpi="600">600</button>
+          <button class="dpi-btn" data-dpi="600">600</button>
         </div>
         <div class="dpi-custom">
-          <input type="number" id="dpiInput" class="dpi-input"
-                 value="600" min="72" max="1200" step="1">
+          <input type="number" id="dpiInput" class="dpi-input" min="72" max="1200" step="1"
+                 inputmode="numeric" title="72〜1200 を入力して Enter">
           <span class="dpi-unit">dpi</span>
         </div>
+      </div>
+    </div>
+
+    <!-- ZIP 構成 -->
+    <div class="panel-card">
+      <button class="panel-hdr open" data-collapse="zipBody" aria-expanded="true">
+        <i class="fa-solid fa-file-zipper"></i>
+        <span>ZIP構成</span>
+        <i class="fa-solid fa-chevron-down chev"></i>
+      </button>
+      <div class="panel-body" id="zipBody">
+        <div class="seg-group" id="zipModeGroup" role="radiogroup" aria-label="ZIP構成"></div>
+        <p class="zip-hint" id="zipModeHint"></p>
       </div>
     </div>
 
@@ -114,37 +122,67 @@
       <div class="est-body" id="estimateBody"></div>
     </div>
 
+    <!-- サンプルデータ -->
+    <div class="panel-card">
+      <button class="panel-hdr" data-collapse="sampleBody" aria-expanded="false">
+        <i class="fa-solid fa-flask"></i>
+        <span>サンプルデータ</span>
+        <i class="fa-solid fa-chevron-down chev"></i>
+      </button>
+      <div class="panel-body collapsed" id="sampleBody">
+        <button class="side-btn" id="btnSampleLoad">
+          <i class="fa-solid fa-file-import"></i> サンプル読込
+        </button>
+        <button class="side-btn danger" id="btnSampleClear" disabled>
+          <i class="fa-solid fa-eraser"></i> サンプルのみクリア
+        </button>
+        <ul class="sample-list" id="sampleList"></ul>
+      </div>
+    </div>
+
   </aside>
 </main>
 
+<!-- トースト通知 -->
+<div class="toast-host" id="toastHost" aria-live="polite"></div>
+
 <!-- ヘルプモーダル -->
 <div class="modal-bg" id="helpModal" hidden>
-  <div class="modal-box">
+  <div class="modal-box" role="dialog" aria-labelledby="helpTitle">
     <div class="modal-top">
-      <h2><i class="fa-solid fa-circle-question"></i> 使い方</h2>
-      <button class="modal-x" id="helpClose"><i class="fa-solid fa-xmark"></i></button>
+      <h2 id="helpTitle"><i class="fa-solid fa-circle-question"></i> 使い方</h2>
+      <button class="modal-x" id="helpClose" aria-label="閉じる"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
 
-      <h3><i class="fa-solid fa-1"></i> PDFを読み込む</h3>
-      <p>中央にPDFをドラッグ＆ドロップ、またはクリックしてファイルを選択します。<br>
-         クリップボードのPDFは <kbd>Ctrl</kbd>+<kbd>V</kbd> でも読み込めます。</p>
+      <h3><i class="fa-solid fa-1"></i> PDFを読み込む（複数可）</h3>
+      <p>PDFをドラッグ＆ドロップ、クリックして選択、または <kbd>Ctrl</kbd>+<kbd>V</kbd> で読み込みます。<br>
+         変換中に追加したPDFは順番待ちに入り、続けて変換されます。</p>
 
       <h3><i class="fa-solid fa-2"></i> 自動変換・自動ダウンロード</h3>
-      <p>読み込み後すぐに変換が開始され、完了後に自動でダウンロードされます。</p>
+      <p>すべての変換が終わると自動でダウンロードされます（展開は手動で行ってください）。</p>
       <ul>
-        <li>1ページ → <code>ファイル名.png</code></li>
-        <li>複数ページ → <code>ファイル名.zip</code>（各ページを個別PNGで格納）</li>
+        <li>1ファイル・1ページ → <code>ファイル名.png</code></li>
+        <li>1ファイル・複数ページ → <code>ファイル名.zip</code></li>
+        <li>複数ファイル → <code>pdf2img_日時.zip</code></li>
       </ul>
 
-      <h3><i class="fa-solid fa-3"></i> 解像度の変更と再変換</h3>
-      <p>右側のDPIボタンまたは入力欄で解像度を変更すると「再変換」ボタンが表示されます。<br>
-         デフォルト <strong>600 dpi</strong> では A4 1ページが約 <strong>4961 × 7016 px</strong> になります。</p>
+      <h3><i class="fa-solid fa-3"></i> ZIP構成</h3>
+      <ul>
+        <li><strong>フォルダ分け</strong>：<code>A/A_p001.png</code>（PDFごとにフォルダ）</li>
+        <li><strong>フラット</strong>：<code>A_p001.png</code>（すべて直下）</li>
+      </ul>
+      <p>変換後に切り替えた場合は、下部のダウンロードボタンで再保存できます（再変換は不要）。</p>
+
+      <h3><i class="fa-solid fa-4"></i> 解像度の変更と再変換</h3>
+      <p>DPIを変更すると「再変換」ボタンが表示されます。再変換後は下部ボタンから保存します。<br>
+         既定 <strong>600 dpi</strong> では A4 1ページが約 <strong>4961 × 7016 px</strong> です。</p>
 
       <h3><i class="fa-solid fa-triangle-exclamation"></i> 注意事項</h3>
       <ul>
+        <li>変換が終わった後に新しくPDFを追加すると、一覧は新しいファイルに入れ替わります</li>
         <li>すべての処理はブラウザ内で完結します（外部サーバーへの送信なし）</li>
-        <li>高DPI・多ページのPDFは処理に時間がかかります</li>
+        <li>高DPI・多ページのPDFは処理に時間とメモリを要します</li>
         <li>PDF.js / JSZip を CDN から読み込むためネット接続が必要です</li>
       </ul>
 
@@ -154,6 +192,12 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="pdf2img.js"></script>
+<script src="js/p2i-core.js"></script>
+<script src="js/p2i-renderer.js"></script>
+<script src="js/p2i-packager.js"></script>
+<script src="js/p2i-jobs.js"></script>
+<script src="js/p2i-sample.js"></script>
+<script src="js/p2i-ui.js"></script>
+<script src="js/p2i-app.js"></script>
 </body>
 </html>
